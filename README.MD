@@ -277,9 +277,11 @@ Products are separate from `-TestAllServiceAreas` and require the corresponding 
 Use `-MergeResults` with two CSV filenames to compare runs. Add `-MergeShowAllResults` to include unchanged entries in the merged output.
 
 ```powershell
-.\Get-IntuneNetworkRequirements.ps1 -MergeResults -MergeCSVs ResultList_Reference.csv,ResultList_Managed.csv -ShowResults
+.\Get-IntuneNetworkRequirements.ps1 -MergeResults -MergeCSVs 'ResultList_20261208_131215_Reference.csv','ResultList_20261208_122451_Managed.csv' -OutputCSV
 ```
 
-When filenames are omitted, the script attempts to select the two latest result files automatically.
+Run the command directly in PowerShell 7 so `-MergeCSVs` receives a two-element array. Passing the same comma-separated expression through `pwsh.exe -File` can pass a single argument and trigger the auto-detection prompt.
+
+Relative filenames are checked in the working directory and then in its `TestResults` folder. Omit the filenames to have INR suggest the two latest results. With `-OutputCSV`, the comparison is written to `MergedResults` under `-WorkingDirectory`, or beside the script in `MergedResults` if no working directory was specified.
 
 Comparisons match rows by endpoint and `ConnectionMethod`. A proxy route present in only one run is reported as `OnlyInFirst` or `OnlyInSecond` rather than causing a row-count error.

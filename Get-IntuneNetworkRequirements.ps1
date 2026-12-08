@@ -129,7 +129,7 @@ Will trigger the result merge path. If two CSV files are in the working director
 .PARAMETER MergeShowAllResults
 Will merge _all_ results not just differences.
 .PARAMETER MergeCSVs
-This will accept two CSV filesnames as strings. The files must be placed next to the script or the working directory (if specified differently).
+Accepts two result CSV paths. Relative paths are checked in the working directory, then in its TestResults folder.
 .PARAMETER NoLog
 Specifies whether to disable logging. This is a switch parameter.
 .PARAMETER TestMethods
@@ -141,9 +141,9 @@ Shows the results in an Out-Gridview.
 .PARAMETER ToConsole
 Specifies whether to output log messages to the console. Enabling this won't create a log.
 .PARAMETER WorkingDirectory
-Specifies the working directory where the script will be executed. The default value is "C:\INR\".
+Sets the base directory for test and merged results. Defaults to the directory containing this script.
 .PARAMETER LogDirectory
-Specifies the directory where log files will be stored. The default value is "C:\INR\".
+Specifies the directory where log files will be stored. Defaults to Logs under the working directory.
 .EXAMPLE
 This example will use the MS-JSON for MEM, ingest the custom CSV if it exists in the same folder, allow wildcard 
 handling in URLS, check the CRLs of each certificate provided for the ASA TPM Attestation. The script will run twice, 
@@ -728,21 +728,19 @@ function Initialize-Script {
     if (-not($Script:CurrentLocation)) {
         $Script:CurrentLocation = Get-Location
     }
-    if (-not($WorkingDirectory)) {
-        $WorkingDirectory = $Script:PathToScript
-    } else {
-        if (-not(Test-Path $WorkingDirectory )) { New-Item $WorkingDirectory -ItemType Directory -Force | Out-Null }
+    $WorkingPath = if ($WorkingDirectory) { $WorkingDirectory.ToString() } else { $Script:PathToScript }
+    if (-not (Test-Path -LiteralPath $WorkingPath)) {
+        New-Item -Path $WorkingPath -ItemType Directory -Force -ErrorAction Stop | Out-Null
     }
-    if ((Get-Location).path -ne $WorkingDirectory) {
-        Set-Location $WorkingDirectory
-    }
+    $Script:WorkingDirectory = Get-Item -LiteralPath $WorkingPath -ErrorAction Stop
+    Set-Location -LiteralPath $Script:WorkingDirectory.FullName -ErrorAction Stop
     if (-not($LogDirectory)) {
         $LogDirectory = Join-Path -Path $WorkingDirectory -ChildPath "Logs"
     }
-    if (-not(Test-Path $LogDirectory )) { New-Item $LogDirectory -ItemType Directory -Force | Out-Null }
-    if ($OutputCSV) {
-        $Script:OutpathFilePath = $(Join-Path $WorkingDirectory -ChildPath "TestResults")
-        if (-not(Test-Path $Script:OutpathFilePath)) { New-Item $Script:OutpathFilePath -ItemType Directory -Force | Out-Null }
+    if (-not(Test-Path -LiteralPath $LogDirectory)) { New-Item $LogDirectory -ItemType Directory -Force | Out-Null }
+    $Script:OutpathFilePath = Join-Path $WorkingDirectory.FullName -ChildPath 'TestResults'
+    if ($OutputCSV -and -not (Test-Path -LiteralPath $Script:OutpathFilePath)) {
+        New-Item -Path $Script:OutpathFilePath -ItemType Directory -Force -ErrorAction Stop | Out-Null
     }
     if (-not($Script:LogFile)) {
         $LogPrefix = 'INR'
@@ -2524,10 +2522,12 @@ function Build-OutputCSV {
         $OutpathFilePath = $(Join-Path $Script:OutpathFilePath -ChildPath "\ResultList$("_"+$Script:DateTime + "_"+ $Env:COMPUTERNAME).csv")
         $Script:FinalResultList | Export-Csv -Path $OutpathFilePath -Encoding utf8
     } elseif ($InputCSVs.Count -eq 2) {
-        $MergedCSVTargetFolder = $(Join-Path $Script:WorkingDirectory -ChildPath '/MergedResults')
-        if (-not(Test-Path $MergedCSVTargetFolder)) { New-Item -Path $MergedCSVTargetFolder -ItemType Directory | Out-Null }
-        $OutpathFilePath = $(Join-Path $MergedCSVTargetFolder -ChildPath "/MergedResults$("_"+$Script:DateTime + "_"+ $Script:MergeCSVComputername1 + "_" + $Script:MergeCSVComputername2).csv")
-        $Script:ComparedResults | Export-Csv -Path $OutpathFilePath -Encoding utf8 -Force
+        $MergedCSVTargetFolder = Join-Path $Script:WorkingDirectory.FullName -ChildPath 'MergedResults'
+        if (-not (Test-Path -LiteralPath $MergedCSVTargetFolder -PathType Container)) {
+            New-Item -Path $MergedCSVTargetFolder -ItemType Directory -Force -ErrorAction Stop | Out-Null
+        }
+        $OutpathFilePath = Join-Path $MergedCSVTargetFolder -ChildPath "MergedResults_$($Script:DateTime)_$($Script:MergeCSVComputername1)_$($Script:MergeCSVComputername2).csv"
+        $Script:ComparedResults | Export-Csv -LiteralPath $OutpathFilePath -Encoding utf8 -Force -ErrorAction Stop
     }
 }
 function Merge-ResultFiles {
@@ -2552,15 +2552,15 @@ function Merge-ResultFiles {
 
     $Script:ComparedResults = [System.Collections.ArrayList]::new()
     for ($i = 0; $i -lt $CSVInput.Count; $i++) {
-        if (Test-Path $CSVInput[$i]) {
-            [System.IO.DirectoryInfo]$CSVPath = $CSVInput[$i]
-        } else {
-            [System.IO.DirectoryInfo]$CSVPath = Join-Path -Path $Script:OutpathFilePath -ChildPath $CSVInput[$i]
+        $InputPath = $CSVInput[$i]
+        if (-not (Test-Path -LiteralPath $InputPath -PathType Leaf) -and -not [IO.Path]::IsPathRooted($InputPath)) {
+            $InputPath = Join-Path $Script:OutpathFilePath -ChildPath $InputPath
         }
-        if (-not(Test-Path $CSVPath)) {
-            Write-Log "File $($CSVPath) not found" -Component 'MergeResultFiles' -Type 3
+        if (-not (Test-Path -LiteralPath $InputPath -PathType Leaf)) {
+            Write-Log "File $InputPath not found" -Component 'MergeResultFiles' -Type 3
             return $false
         }
+        $CSVPath = Get-Item -LiteralPath $InputPath -ErrorAction Stop
         $culture = [Globalization.CultureInfo]::CreateSpecificCulture('de-DE')
         $TimeStamp = Get-Date([DateTime]::ParseExact("$($CSVPath.name.Replace('ResultList_','').substring(0,15))", 'yyyyMMdd_HHmmss', $culture)) -Format "dd.MM.yyyy HH:mm:ss"
         $CSVComputername = $($CSVPath.name.Split('_')[3].split('.')[0])
@@ -2571,7 +2571,7 @@ function Merge-ResultFiles {
         }
         New-Variable "MergeCSVComputername$($i+1)" -Value $CSVComputername -Scope Script
         New-Variable "MergeCSVTimestamp$($i+1)" -Value $TimeStamp -Scope Script
-        New-Variable "ImportedCSV$($i+1)" -Value $(Import-Csv -Path $CSVPath)
+        New-Variable "ImportedCSV$($i+1)" -Value $(Import-Csv -LiteralPath $CSVPath.FullName -ErrorAction Stop)
     }
     Write-Log 'CSV imported - checking and merging' -Component 'MergeResultFiles'
     if ($MergeShowAllResults) { Write-Log 'MergeShowAllResults is selected. All results will be merge into one result output instead of showing only differences' -Component 'MergeResultFiles' }
@@ -2730,13 +2730,13 @@ function Start-CSVAutodetection {
     This function will automatically detect the two latest CSV files in the output folder and set them as input for merging.
     #>
     $Candidates = @()
-    if ($Script:OutpathFilePath -and (Test-Path $Script:OutpathFilePath)) {
+    if ($Script:OutpathFilePath -and (Test-Path -LiteralPath $Script:OutpathFilePath)) {
         Write-Log "Looking for CSV files in $($Script:OutpathFilePath)" -Component 'StartCSVAutodetection'
-        $Candidates = (Get-ChildItem -Path $Script:OutpathFilePath -Filter "ResultList*.csv" | Sort-Object -Property LastWriteTime -Top 2 -Descending).FullName
+        $Candidates = (Get-ChildItem -LiteralPath $Script:OutpathFilePath -File -Filter "ResultList*.csv" | Sort-Object -Property LastWriteTime -Top 2 -Descending).FullName
     }
     if ($Candidates.Count -ne 2) {
         Write-Log "Looking for CSV files in $WorkingDirectory" -Component 'StartCSVAutodetection'
-        $Candidates = (Get-ChildItem -Path $WorkingDirectory -Filter "ResultList*.csv" -Recurse | Sort-Object -Property LastWriteTime -Top 2 -Descending).FullName
+        $Candidates = (Get-ChildItem -LiteralPath $WorkingDirectory -File -Filter "ResultList*.csv" -Recurse | Sort-Object -Property LastWriteTime -Top 2 -Descending).FullName
     }
     if ($Candidates.Count -ne 2) {
         Write-Log -Message 'Auto-detection did not find exactly two CSV files for merging' -Component 'StartCSVAutodetection' -Type 3
