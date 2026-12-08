@@ -1556,7 +1556,8 @@ function Test-Network {
                     if ($HTTPResult.Error -and $Route.ConnectionMethod -ne 'Direct') {
                         $ResultObject.ProxyError = $HTTPResult.Error
                     }
-                    #Test TLS and verify everything around the cert including traffic interception
+                }
+                if ($TCP -and $TargetScheme -eq 'https') {
                     $SSLParameters = @{
                         SSLTarget = $TestObject.url
                         SSLPort   = $TestObject.port
@@ -1588,9 +1589,9 @@ function Test-Network {
                     if ($null -ne $SSLTest.SSLInterception) {
                         $ResultObject.SSLInterception = $SSLTest.SSLInterception
                     }
+                }
             }
         }
-    }
         $Script:FinalResultList.add($ResultObject) | Out-Null
     }
 }

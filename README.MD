@@ -49,6 +49,8 @@ Transparent products can intercept traffic without exposing a configured proxy a
 
 ### TLS Inspection Results
 
+For an HTTP destination on port 80, INR records the HTTP status but skips the separate TLS handshake on both direct and proxy routes. `SSLTest` and the certificate fields stay blank (not tested). On an HTTPS destination, `SSLTest = False` indicates that the TLS probe ran and failed.
+
 `KnownCRL` and `SSLInterception` describe different observations:
 
 | Field | Meaning |
