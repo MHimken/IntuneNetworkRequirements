@@ -1124,7 +1124,6 @@ function Test-SSL {
     )
     $SSLTest = $false
     $SSLProtocol = $null
-    $Issuer = $null
     $AuthException = $null
     $KnownCRL = $null
     $SSLInspectionResult = $null
@@ -1169,7 +1168,7 @@ function Test-SSL {
             ChainStatus = $null
         }
         $CertificateValidationCallback = [Net.Security.RemoteCertificateValidationCallback]{
-            param($Sender, $Certificate, $Chain, $PolicyErrors)
+            param($CallbackSender, $Certificate, $Chain, $PolicyErrors)
             $CertificateCapture.Certificate = if ($Certificate) { [Security.Cryptography.X509Certificates.X509Certificate2]::new($Certificate) } else { $null }
             $CertificateCapture.ChainStatus = @($Chain.ChainStatus | ForEach-Object { $_.Status.ToString() }) -join ', '
             return $PolicyErrors -eq [Net.Security.SslPolicyErrors]::None

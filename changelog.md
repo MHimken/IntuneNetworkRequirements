@@ -4,6 +4,7 @@
 
 ### 8th of December
 
+- Add: Build a merged INR custom CSV from the live or saved MEM endpoint feed and additional CSV lists with [Merge-INREndpointList.ps1](./Merge-INREndpointList.ps1).
 - Fix: Service area lookups no longer skip later endpoint IDs when the first ID is missing or all its ports are excluded.
 
 ### 13th of September

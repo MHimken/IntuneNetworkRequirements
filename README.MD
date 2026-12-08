@@ -78,6 +78,26 @@ When no custom filename is supplied in a compatible mode, the script attempts to
 .\Get-IntuneNetworkRequirements.ps1 -CustomURLFile .\INRCustomList.csv -Autopilot -ShowResults
 ```
 
+### Preparing a merged list on another device
+
+Use [Merge-INREndpointList.ps1](./Merge-INREndpointList.ps1) on a device that can reach `endpoints.office.com`. It downloads the Worldwide MEM JSON used by `-UseMSJSON`. To convert a previously saved response without any network requests, add `-MSJsonPath .\MEM.json`.
+
+```powershell
+.\Merge-INREndpointList.ps1 -CustomURLFile .\INRCustomList.csv,.\MCC.csv -AllowBestEffort -OutputPath .\Merged.csv
+```
+
+`-CustomURLFile` accepts zero or more CSV paths. Headerless inputs use `URL,Port,Protocol,ID`; headered lists can also use `Endpoint` for `URL`. Blank lines and `#` comment lines are ignored. The output contains one row per distinct URL, port, protocol, and ID, without a header. Both TCP and UDP port lists and ranges are expanded; IP ranges from the feed are not test hosts. Choose a new output file for each export.
+
+The merger writes a timestamped CMTrace log in the current folder. Use `-LogPath` for an existing log folder, `-LogFile` for a specific filename, or `-ToConsole` to display messages without creating a log file.
+
+Wildcards from either source are skipped by default. With `-AllowBestEffort`, the converter uses the first alphabetically matching concrete hostname from the merged inputs. If none matches, it removes a leading `*.` or substitutes `INR` for a remaining `*`. These are candidate hosts, not verified DNS records.
+
+Copy the merged CSV next to the test script on the target device and omit `-UseMSJSON` so it does not fetch the catalog again:
+
+```powershell
+.\Get-IntuneNetworkRequirements.ps1 -CustomURLFile .\Merged.csv -Autopilot -CheckCertRevocation -OutputCSV
+```
+
 ## Artificial Service Areas
 
 Artificial Service Areas group endpoint IDs into practical test scenarios.
