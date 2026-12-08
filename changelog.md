@@ -2,6 +2,10 @@
 
 ## 2026
 
+### 8th of December
+
+- Fix: Service area lookups no longer skip later endpoint IDs when the first ID is missing or all its ports are excluded.
+
 ### 13th of September
 
 - Fix: TLS failures now produce scalar result values instead of occasionally embedding a previous SSL result object

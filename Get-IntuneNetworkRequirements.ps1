@@ -941,25 +941,19 @@ function Import-CustomURLFile {
 function Get-URLsFromID {
     <#
     .SYNOPSIS
-    Will put the URLs for different service areas into one big arraylist.
+    Collects endpoints matching any requested ID and returns whether any remain after port filtering.
     #>
     param(  
         [int[]]$IDs,
         [int[]]$FilterPort
     )
-    if ($Script:URLsToVerify) {
-        Get-Variable URLsToVerify | Clear-Variable
-        $Script:URLsToVerify = [System.Collections.ArrayList]::new()
-    }
+    $Script:URLsToVerify = [System.Collections.ArrayList]::new()
     foreach ($ID in $IDs) {
         if ($Script:ManualURLs) {
             $Script:ManualURLs | Where-Object { $_.id -eq $ID -and $_.port -notin $FilterPort } | ForEach-Object { $Script:URLsToVerify.Add($_) | Out-Null }
         }
         if ($Script:M365ServiceURLs) {
             $Script:M365ServiceURLs | Where-Object { $_.id -eq $ID -and $_.port -notin $FilterPort } | ForEach-Object { $Script:URLsToVerify.Add($_) | Out-Null }
-        }
-        if (-not($Script:URLsToVerify)) {
-            return $false
         }
         $DuplicateURLsToVerify = [System.Collections.ArrayList]::new()
         foreach ($IDsFound in $Script:URLsToVerify) {
@@ -976,7 +970,7 @@ function Get-URLsFromID {
         }
         $DuplicateURLsToVerify | ForEach-Object { $Script:URLsToVerify.Remove($_) }    
     }
-    return $true
+    return ($Script:URLsToVerify.Count -gt 0)
 }
 
 #Import M365 Service-URLs

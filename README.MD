@@ -125,6 +125,8 @@ Some Artificial Service Areas are composite tests and automatically run other ar
 
 For example, do not add `-Autopilot`, `-WindowsUpdate`, or `-TPMAttestation` to an `-Intune` run. Likewise, an `-Autopilot` run does not need those narrower Autopilot dependencies specified separately.
 
+When an area lists multiple endpoint IDs, INR tests eligible entries for any of those IDs across the loaded sources. A missing ID or an excluded port does not cause entries for other IDs to be skipped.
+
 Some otherwise separate areas also share endpoint IDs:
 
 | Areas | Shared IDs | Notes |
